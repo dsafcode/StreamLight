@@ -31,6 +31,8 @@ public:
                       std::function<void(StreamingPreferences*)> commandLineOptions,
                       QObject *parent = nullptr);
     ~Launcher();
+    // A Workspace screen (--screen-index): streams Remote Monitor by its fixed identity.
+    void setWorkspaceScreen(bool workspaceScreen);
     Q_INVOKABLE void execute(ComputerManager *manager);
     Q_INVOKABLE void quitRunningApp();
     Q_INVOKABLE bool isExecuted() const;

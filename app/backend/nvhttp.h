@@ -185,7 +185,9 @@ public:
              bool persistGameControllersOnDisconnect,
              bool clientVrrRequested,
              QString& rtspSessionUrl,
-             bool& virtualDisplayReady);
+             bool& virtualDisplayReady,
+             // Workspace screen parameters (MultiScreenOptions::launchQuery()); empty otherwise.
+             const QString& multiScreenQuery = QString());
 
     QVector<NvApp>
     getAppList();

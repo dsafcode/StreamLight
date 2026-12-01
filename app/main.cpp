@@ -635,7 +635,19 @@ int main(int argc, char *argv[])
     if (IS_UNSPECIFIED_HANDLE(oldConErr))
 #endif
     {
-        s_LoggerFile = new QFile(tempDir.filePath(QString("StreamLight-%1.log").arg(QDateTime::currentSecsSinceEpoch())));
+        // A Workspace starts its extra screens within the same second, and every one of them
+        // would open — and truncate — the same "StreamLight-<seconds>.log". Each screen gets
+        // its own file instead (multi-screen plan, B1).
+        QString screenSuffix;
+        for (int i = 1; i + 1 < argc; i++) {
+            if (qstrcmp(argv[i], "--screen-index") == 0) {
+                screenSuffix = QString("-screen%1").arg(QString::fromLocal8Bit(argv[i + 1]).toInt());
+                break;
+            }
+        }
+        s_LoggerFile = new QFile(tempDir.filePath(QString("StreamLight-%1%2.log")
+                                                  .arg(QDateTime::currentSecsSinceEpoch())
+                                                  .arg(screenSuffix)));
         if (s_LoggerFile->open(QIODevice::WriteOnly | QIODevice::Text)) {
             QTextStream(stderr) << "Redirecting log output to " << s_LoggerFile->fileName() << Qt::endl;
             s_LoggerStream.setDevice(s_LoggerFile);
@@ -1294,12 +1306,19 @@ int main(int argc, char *argv[])
             // It also keeps them out of anything that saves the global object mid-stream.
             StreamingPreferences* validated = preferences->clone(nullptr);
             streamParser.parse(app.arguments(), validated);
+            // A Workspace's extra screen writes nothing that outlives it: the main screen's
+            // process owns the host list, the settings and the history (multi-screen plan, B1).
+            if (validated->multiScreen.child) {
+                MultiScreenOptions::readOnlyProcess() = true;
+            }
+            const bool workspaceScreen = validated->multiScreen.isActive();
             delete validated;
             QString host    = streamParser.getHost();
             QString appName = streamParser.getAppName();
             auto launcher   = new CliStartStream::Launcher(
                 host, appName, preferences,
                 [streamParser](StreamingPreferences* p) { streamParser.applyTo(p); }, &app);
+            launcher->setWorkspaceScreen(workspaceScreen);
             engine.rootContext()->setContextProperty("launcher", launcher);
             break;
         }

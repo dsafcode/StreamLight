@@ -306,6 +306,7 @@ HEADERS += \
     streaming/input/dualsensetriggers.h \
     ../third-party/saxense/packet.h \
     streaming/session.h \
+    streaming/multiscreenoptions.h \
     streaming/clipboardsync.h \
     streaming/clipboardcrypto.h \
     streaming/audio/renderers/renderer.h \

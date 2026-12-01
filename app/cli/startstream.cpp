@@ -4,6 +4,8 @@
 #include "streaming/session.h"
 #include "settings/appsettings.h"
 #include "backend/boxartmanager.h"
+#include "backend/nvapp.h"
+#include "streaming/multiscreenoptions.h"
 
 #include <QCoreApplication>
 #include <QTimer>
@@ -99,10 +101,13 @@ public:
         case Event::ComputerUpdated:
             if (m_State == StateSeekApp) {
                 int index = getAppIndex();
-                if (-1 != index) {
-                    app = m_Computer->appList[index];
+                if (-1 != index || m_WorkspaceScreen) {
+                    // A Workspace screen always streams Remote Monitor, found by its fixed
+                    // identity: once this client owns a monitor, the host's list for it holds
+                    // only Resume and Disconnect Monitor, so the name lookup cannot find it.
+                    app = m_WorkspaceScreen ? workspaceApp() : m_Computer->appList[index];
                     m_TimeoutTimer->stop();
-                    if (isNotStreaming() || isStreamingApp(app)) {
+                    if (m_WorkspaceScreen || isNotStreaming() || isStreamingApp(app)) {
                         m_State = StateStartSession;
                         // Global ← host's active profile ← this game's overrides, as a launch
                         // from the GUI builds it, then the command-line options on top. The
@@ -165,6 +170,20 @@ public:
         return -1;
     }
 
+    NvApp workspaceApp() const
+    {
+        for (const NvApp& listed : std::as_const(m_Computer->appList)) {
+            if (hostControlKind(listed.id, listed.uuid, listed.name) == HostControl::RemoteMonitor) {
+                return listed;
+            }
+        }
+        NvApp monitor;
+        monitor.id = MultiScreenOptions::kRemoteMonitorAppId;
+        monitor.uuid = QString::fromLatin1(MultiScreenOptions::kRemoteMonitorUuid);
+        monitor.name = QStringLiteral("Remote Monitor");
+        return monitor;
+    }
+
     bool isNotStreaming() const
     {
         return m_Computer->currentGameId == 0;
@@ -190,6 +209,7 @@ public:
     QString m_AppName;
     StreamingPreferences *m_Preferences;
     std::function<void(StreamingPreferences*)> m_CommandLineOptions;
+    bool m_WorkspaceScreen = false;
     ComputerManager *m_ComputerManager;
     ComputerSeeker *m_ComputerSeeker;
     NvComputer *m_Computer;
@@ -218,6 +238,12 @@ Launcher::Launcher(QString computer, QString app,
 
 Launcher::~Launcher()
 {
+}
+
+void Launcher::setWorkspaceScreen(bool workspaceScreen)
+{
+    Q_D(Launcher);
+    d->m_WorkspaceScreen = workspaceScreen;
 }
 
 void Launcher::execute(ComputerManager *manager)

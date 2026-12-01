@@ -1129,9 +1129,19 @@ bool Session::initialize(QQuickWindow* qtWindow)
     }
 
     LiInitializeAudioCallbacks(&m_AudioCallbacks);
-    m_AudioCallbacks.init = arInit;
-    m_AudioCallbacks.cleanup = arCleanup;
-    m_AudioCallbacks.decodeAndPlaySample = arDecodeAndPlaySample;
+    if (m_Preferences->multiScreen.noAudio) {
+        // A Workspace's extra screens (multi-screen plan, B1): the host still sends audio for
+        // every stream, and the main screen plays it. Here it is received and dropped, with no
+        // audio device opened, so two windows never play the same sound out of step.
+        m_AudioCallbacks.init = [](int, const POPUS_MULTISTREAM_CONFIGURATION, void*, int) { return 0; };
+        m_AudioCallbacks.cleanup = []() {};
+        m_AudioCallbacks.decodeAndPlaySample = [](char*, int) {};
+    }
+    else {
+        m_AudioCallbacks.init = arInit;
+        m_AudioCallbacks.cleanup = arCleanup;
+        m_AudioCallbacks.decodeAndPlaySample = arDecodeAndPlaySample;
+    }
     m_AudioCallbacks.capabilities = getAudioRendererCapabilities(m_StreamConfig.audioConfiguration);
 
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
@@ -1708,8 +1718,9 @@ bool Session::validateLaunch(SDL_Window* testWindow)
         }
     }
 
-    // Test if audio works at the specified audio configuration
-    bool audioTestPassed = testAudio(m_StreamConfig.audioConfiguration);
+    // Test if audio works at the specified audio configuration. A screen with --no-audio never
+    // opens a device, so it has nothing to test or warn about.
+    bool audioTestPassed = m_Preferences->multiScreen.noAudio || testAudio(m_StreamConfig.audioConfiguration);
 
     // Gracefully degrade to stereo if surround sound doesn't work
     if (!audioTestPassed && CHANNEL_COUNT_FROM_AUDIO_CONFIGURATION(m_StreamConfig.audioConfiguration) > 2) {
@@ -1725,8 +1736,8 @@ bool Session::validateLaunch(SDL_Window* testWindow)
         emitLaunchWarning(tr("Failed to open audio device. Audio will be unavailable during this session."));
     }
 
-    // Check for unmapped gamepads
-    if (!SdlInputHandler::getUnmappedGamepads().isEmpty()) {
+    // Check for unmapped gamepads (not on a screen that forwards none)
+    if (!m_Preferences->multiScreen.noGamepads && !SdlInputHandler::getUnmappedGamepads().isEmpty()) {
         emitLaunchWarning(tr("An attached gamepad has no mapping and won't be usable. Visit the StreamLight help to resolve this."));
     }
 
@@ -1876,11 +1887,21 @@ void Session::getWindowDimensions(int& x, int& y,
         SDL_assert(displayIndex >= 0);
     }
     // Create our window on the same display that Qt's UI
-    // was being displayed on.
+    // was being displayed on — or, for a Workspace screen, on the client monitor it was given
+    // (--client-monitor, an index into QGuiApplication::screens()).
     else {
         Q_ASSERT(m_QtWindow != nullptr);
-        if (m_QtWindow != nullptr) {
-            QScreen* screen = m_QtWindow->screen();
+        const QList<QScreen*> qtScreens = QGuiApplication::screens();
+        const int clientMonitor = m_Preferences->multiScreen.clientMonitor;
+        if (clientMonitor >= 0 && clientMonitor >= qtScreens.size()) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                        "Workspace client monitor %d is not connected (%d monitors); using the UI's",
+                        clientMonitor, (int)qtScreens.size());
+        }
+        if (m_QtWindow != nullptr || (clientMonitor >= 0 && clientMonitor < qtScreens.size())) {
+            QScreen* screen = (clientMonitor >= 0 && clientMonitor < qtScreens.size())
+                    ? qtScreens.at(clientMonitor)
+                    : m_QtWindow->screen();
             if (screen != nullptr) {
                 QRect displayRect = screen->geometry();
 
@@ -2320,11 +2341,14 @@ bool Session::startConnectionAsync()
                       m_App.id, &m_StreamConfig,
                       enableGameOptimizations,
                       m_Preferences->playAudioOnHost,
-                      m_InputHandler->getAttachedGamepadMask(),
+                      // A Workspace's extra screens forward no gamepads (plan C3): the host
+                      // sees the pads once, through the main screen.
+                      m_Preferences->multiScreen.noGamepads ? 0 : m_InputHandler->getAttachedGamepadMask(),
                       !m_Preferences->multiController,
                       m_PresentationSettings.enableVrr,
                       rtspSessionUrl,
-                      m_HostVirtualDisplay);
+                      m_HostVirtualDisplay,
+                      m_Preferences->multiScreen.launchQuery());
     } catch (const GfeHttpResponseException& e) {
         // ⚠️ 410 is not an error. Apollo's convention, kept by Vibeshine and Vibepollo 2.0: a
         // host control that finishes without a stream (Terminate, Disconnect Monitor/Input)
@@ -2516,7 +2540,8 @@ bool Session::startConnectionAsync()
                             // how long this one takes. Only Ready counts — a timeout, a game
                             // that needs attention or a host that never answered says nothing
                             // about how long the game normally takes.
-                            if (p == LaunchPhase::Ready && m_GateReadyMs > 0)
+                            if (p == LaunchPhase::Ready && m_GateReadyMs > 0 &&
+                                    !MultiScreenOptions::readOnlyProcess())
                                 PlaytimeManager::get()->recordLaunchTime(m_Computer->uuid, m_App.name, m_GateReadyMs);
                             m_Curtain.finish();
                             // The window has been waiting behind the curtain for this. It

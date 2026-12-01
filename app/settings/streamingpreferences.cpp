@@ -181,6 +181,7 @@ StreamingPreferences* StreamingPreferences::clone(QObject* parent) const
     p->inputPrompts = inputPrompts;
     p->clockFormat = clockFormat;
     p->dateFormat = dateFormat;
+    p->multiScreen = multiScreen;
 
     p->setParent(parent);
     return p;
@@ -392,6 +393,11 @@ void StreamingPreferences::reload()
 
 void StreamingPreferences::save()
 {
+    // A Workspace's extra screen never writes settings (multi-screen plan, B1).
+    if (MultiScreenOptions::readOnlyProcess()) {
+        return;
+    }
+
     QSettings settings;
 
     settings.setValue(SER_WIDTH, width);

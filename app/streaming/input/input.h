@@ -213,6 +213,12 @@ private:
     Uint32 dragTimerCallback(Uint32 interval, void* param);
 
     SDL_Window* m_Window;
+    // A Workspace's extra screen (--no-gamepads): no pad is opened, so nothing is forwarded
+    // from this window and the host sees each pad once, through the main screen.
+    bool m_NoGamepads = false;
+    // A Workspace window (MultiScreenOptions::sharesPointer()): the pointer is never locked to
+    // this window, so it can move on to the next client monitor.
+    bool m_SharesPointer = false;
     bool m_MultiController;
     bool m_GamepadMouse;
     bool m_SwapMouseButtons;

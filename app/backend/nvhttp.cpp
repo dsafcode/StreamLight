@@ -329,7 +329,8 @@ NvHTTP::startApp(QString verb,
                  bool persistGameControllersOnDisconnect,
                  bool clientVrrRequested,
                  QString& rtspSessionUrl,
-                 bool& virtualDisplayReady)
+                 bool& virtualDisplayReady,
+                 const QString& multiScreenQuery)
 {
     int riKeyId;
 
@@ -363,6 +364,9 @@ NvHTTP::startApp(QString verb,
                                    // (Vibeshine: 1000 Hz virtual display in its Automatic mode).
                                    // Other hosts ignore unknown launch parameters.
                                    (clientVrrRequested ? "&clientVrrRequested=1" : "")+
+                                   // A Workspace screen's index, count, host rect and layout
+                                   // (multi-screen plan, A2/B1). Empty for every other stream.
+                                   multiScreenQuery+
                                    LiGetLaunchUrlQueryParameters(),
                                    LAUNCH_TIMEOUT_MS);
 

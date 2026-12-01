@@ -4,6 +4,7 @@
 #include "nvpairingmanager.h"
 #include "../settings/appsettings.h"
 #include "../settings/playtime.h"
+#include "../streaming/multiscreenoptions.h"
 
 #include <Limelight.h>
 #include <QtEndian>
@@ -410,6 +411,11 @@ void DelayedFlushThread::run() {
 void ComputerManager::saveHosts()
 {
     Q_ASSERT(m_DelayedFlushThread != nullptr && m_DelayedFlushThread->isRunning());
+
+    // A Workspace's extra screen: the main screen's process owns the saved host list.
+    if (MultiScreenOptions::readOnlyProcess()) {
+        return;
+    }
 
     // Punt to a worker thread because QSettings on macOS can take ages (> 500 ms)
     // to persist our host list to disk (especially when a host has a bunch of apps).

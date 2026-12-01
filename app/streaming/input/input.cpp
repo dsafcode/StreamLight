@@ -56,6 +56,9 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
         SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "0");
     }
 
+    m_NoGamepads = prefs.multiScreen.noGamepads;
+    m_SharesPointer = prefs.multiScreen.sharesPointer();
+
     // Allow gamepad input when the app doesn't have focus if requested
     m_BackgroundGamepad = prefs.backgroundGamepad;
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, m_BackgroundGamepad ? "1" : "0");

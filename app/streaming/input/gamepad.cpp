@@ -645,6 +645,12 @@ void SdlInputHandler::handleControllerDeviceEvent(SDL_ControllerDeviceEvent* eve
     GamepadState* state;
 
     if (event->type == SDL_CONTROLLERDEVICEADDED) {
+        if (m_NoGamepads) {
+            // Workspace extra screen: the main screen forwards this pad. Opening it here too
+            // would give the host a second, phantom controller.
+            return;
+        }
+
         int i;
         const char* name;
         SDL_GameController* controller;
@@ -1196,6 +1202,11 @@ int SdlInputHandler::getAttachedGamepadMask()
 {
     int count;
     int mask;
+
+    if (m_NoGamepads) {
+        // Workspace extra screen: no pad at all, not even the implied player 1.
+        return 0;
+    }
 
     if (!m_MultiController) {
         // Player 1 is always present in non-MC mode

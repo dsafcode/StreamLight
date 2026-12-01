@@ -5,6 +5,8 @@
 #include <QRect>
 #include <QQmlEngine>
 
+#include "streaming/multiscreenoptions.h"
+
 class StreamingPreferences : public QObject
 {
     Q_OBJECT
@@ -408,6 +410,10 @@ public:
     InputPrompts inputPrompts;
     ClockFormat clockFormat;
     DateFormat dateFormat;
+
+    // One screen of a Workspace (multi-screen plan, B1). Set only by the `stream` command line
+    // on a session's own copy; never saved, loaded or shown — see multiscreenoptions.h.
+    MultiScreenOptions multiScreen;
 
 signals:
     void displayModeChanged();

@@ -397,6 +397,23 @@ QStringList StreamCommandLineParser::resolve(const QStringList &args, StreamingP
     parser.addChoiceOption("capture-system-keys", "capture system key combos", m_CaptureSysKeysModeMap.keys());
     parser.addChoiceOption("video-codec", "video codec", m_VideoCodecMap.keys());
     parser.addChoiceOption("video-decoder", "video decoder", m_VideoDecoderMap.keys());
+    // Workspace screens (multi-screen plan, B1). Normally passed by the Workspace coordinator,
+    // which starts one of these per extra client monitor; see streaming/multiscreenoptions.h.
+    parser.addValueOption("screen-index", "Workspace screen index (0 = main screen)");
+    parser.addValueOption("screen-count", "number of Workspace screens");
+    parser.addValueOption("screen-rect", "host-side position of this Workspace screen as <x>,<y>,<width>,<height>");
+    parser.addChoiceOption("screen-host-layout", "Workspace placement on the host", {"exclusive", "extended"});
+    parser.addValueOption("client-monitor", "client monitor number (from 0) for the stream window");
+    parser.addFlagOption("no-audio", "no audio playback on this client (the stream still runs)");
+    parser.addFlagOption("no-gamepads", "no gamepad forwarding from this window");
+    {
+        QCommandLineOption child("multiscreen-child", "Started by a Workspace: write no history or settings.");
+        child.setFlags(QCommandLineOption::HiddenFromHelp);
+        parser.addOption(child);
+        QCommandLineOption workspace("workspace-id", "Workspace coordinator to report to.", "workspace-id");
+        workspace.setFlags(QCommandLineOption::HiddenFromHelp);
+        parser.addOption(workspace);
+    }
 
     if (!parser.parse(args)) {
         parser.showError(parser.errorText());
@@ -527,6 +544,59 @@ QStringList StreamCommandLineParser::resolve(const QStringList &args, StreamingP
     // Resolve --yuv444 and --no-yuv444 options
     preferences->enableYUV444 = parser.getToggleOptionValue("yuv444", preferences->enableYUV444);
     
+    // Resolve the Workspace options. Reset first: applyTo() runs this again on the session's
+    // own copy, and nothing of a Workspace may come from anywhere but this command line.
+    {
+        MultiScreenOptions ms;
+        if (parser.isSet("screen-index")) {
+            ms.screenIndex = parser.getIntOption("screen-index");
+            if (ms.screenIndex < 0) {
+                parser.showError("--screen-index must not be negative");
+            }
+            // Like the host: a lone index means "screen k of k+1".
+            ms.screenCount = ms.screenIndex + 1;
+        }
+        if (parser.isSet("screen-count")) {
+            ms.screenCount = parser.getIntOption("screen-count");
+        }
+        if (parser.isSet("screen-rect")) {
+            ms.hasRect = MultiScreenOptions::parseRect(parser.value("screen-rect"), ms.screenRect);
+            if (!ms.hasRect) {
+                parser.showError(QString("Invalid screen-rect: %1 (expected <x>,<y>,<width>,<height>)")
+                                 .arg(parser.value("screen-rect")));
+            }
+        }
+        if (parser.isSet("screen-host-layout")) {
+            ms.hostLayoutSet = MultiScreenOptions::parseLayout(
+                parser.getChoiceOptionValue("screen-host-layout"), ms.hostLayout);
+        }
+        if (parser.isSet("client-monitor")) {
+            ms.clientMonitor = parser.getIntOption("client-monitor");
+            if (ms.clientMonitor < 0) {
+                parser.showError("--client-monitor must not be negative");
+            }
+        }
+        ms.noAudio = parser.isSet("no-audio");
+        ms.noGamepads = parser.isSet("no-gamepads");
+        ms.child = parser.isSet("multiscreen-child");
+        ms.workspaceId = parser.value("workspace-id");
+        const QString error = ms.validate();
+        if (!error.isEmpty()) {
+            parser.showError(error);
+        }
+        if (ms.sharesPointer()) {
+            // One pointer across several windows: absolute positions, no pointer lock, so the
+            // cursor crosses to the next client monitor as it does to the next host display.
+            preferences->absoluteMouseMode = true;
+        }
+        if (ms.isActive()) {
+            // Never /cancel at the end of a screen: the host would treat it as a quit of the
+            // whole session. Ending a Workspace is the coordinator's job.
+            preferences->quitAppAfter = false;
+        }
+        preferences->multiScreen = ms;
+    }
+
     // Resolve --capture-system-keys option
     if (parser.isSet("capture-system-keys")) {
         preferences->captureSysKeysMode = mapValue(m_CaptureSysKeysModeMap, parser.getChoiceOptionValue("capture-system-keys"));
