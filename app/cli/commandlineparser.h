@@ -14,6 +14,8 @@ public:
         QuitRequested,
         PairRequested,
         ListRequested,
+        // `workspace <host>`: the host's saved Workspace, every screen (multi-screen plan, B3).
+        WorkspaceRequested,
     };
 
     GlobalCommandLineParser();
@@ -32,6 +34,17 @@ public:
     void parse(const QStringList &args);
 
     QString getHost() const;
+
+private:
+    QString m_Host;
+};
+
+class WorkspaceCommandLineParser
+{
+public:
+    void parse(const QStringList &args);
+
+    QString getHost() const { return m_Host; }
 
 private:
     QString m_Host;

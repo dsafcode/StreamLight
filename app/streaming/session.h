@@ -611,6 +611,9 @@ private:
     int m_RcWidth = 0, m_RcHeight = 0, m_RcFps = 0, m_RcBitrateKbps = 0, m_RcFramePacing = 0;
     bool m_RcEnableHdr = false;
     SdlInputHandler* m_InputHandler;
+    // A Workspace screen started by the coordinator (--workspace-id): reports this stream's
+    // connection and end to it, and ends the stream when it says so. Null otherwise.
+    class WorkspaceLink* m_WorkspaceLink = nullptr;
     int m_MouseEmulationRefCount;
     int m_FlushingWindowEventsRef;
     QStringList m_LaunchWarnings;

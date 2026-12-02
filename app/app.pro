@@ -225,6 +225,8 @@ SOURCES += \
     streaming/input/mouse.cpp \
     streaming/input/reltouch.cpp \
     streaming/session.cpp \
+    streaming/multiscreencoordinator.cpp \
+    gui/workspacemanager.cpp \
     streaming/clipboardsync.cpp \
     streaming/clipboardcrypto.cpp \
     streaming/audio/audio.cpp \
@@ -307,6 +309,10 @@ HEADERS += \
     ../third-party/saxense/packet.h \
     streaming/session.h \
     streaming/multiscreenoptions.h \
+    streaming/workspaceplan.h \
+    settings/gamepadidentity.h \
+    streaming/multiscreencoordinator.h \
+    gui/workspacemanager.h \
     streaming/clipboardsync.h \
     streaming/clipboardcrypto.h \
     streaming/audio/renderers/renderer.h \

@@ -62,6 +62,14 @@ public:
 
     Q_INVOKABLE int getConnectedGamepads();
 
+    /**
+     * Connected controllers for Settings › Controllers (multi-screen plan, C2/C4): name, vendor,
+     * product, appearance (GamepadIdentity::Appearance) and steamVirtual (Steam Input's pad).
+     * One entry per model; empty while the controller subsystem is down.
+     */
+    Q_INVOKABLE QVariantList connectedGamepadDetails();
+    Q_INVOKABLE void setGamepadAppearance(int vendorId, int productId, int appearance);
+
     // Simulate a key press+release pair on the focused window. Used by the
     // clickable status-bar prompts so a mouse click on (e.g.) "Settings" or
     // "Back" produces the same effect as the matching gamepad button.

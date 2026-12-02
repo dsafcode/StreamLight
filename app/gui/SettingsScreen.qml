@@ -2532,6 +2532,96 @@ FocusScope {
                                 onToggled: function(v) { StreamingPreferences.backgroundGamepad = v; StreamingPreferences.save() }
                             }
                         }
+
+                        // ── Appear on host as (multi-screen plan, C2) and the Steam Input notice (C4) ──
+                        // One row per connected controller model. Auto sends what the pad reports;
+                        // the others make the host emulate that pad — DualSense carries gyro and
+                        // touchpad through, which is what an 8BitDo's motion needs on most games.
+                        Item {
+                            id: padAppearance
+                            width: parent.width
+                            height: padCol.implicitHeight + settingsScreen._px(12)
+                            property var pads: []
+                            function refresh() { pads = SdlGamepadKeyNavigation.connectedGamepadDetails() }
+                            Component.onCompleted: refresh()
+                            Timer {
+                                interval: 2000; repeat: true
+                                running: padAppearance.visible && settingsScreen.visible
+                                onTriggered: padAppearance.refresh()
+                            }
+
+                            Column {
+                                id: padCol
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.leftMargin: settingsScreen._px(16)
+                                anchors.rightMargin: settingsScreen._px(16)
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: settingsScreen._px(6)
+
+                                Label {
+                                    text: qsTr("Appear on host as")
+                                    font.family: Theme.family
+                                    font.pixelSize: settingsScreen._fpx(Theme.fontBody)
+                                    font.bold: true
+                                    color: settingsScreen._text
+                                }
+                                Label {
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    text: padAppearance.pads.length === 0
+                                          ? qsTr("Connect a controller to choose how the host sees it. Auto keeps what the controller reports.")
+                                          : qsTr("Per controller model, for every host. Auto keeps what the controller reports; DualSense passes gyro and touchpad through.")
+                                    font.family: Theme.family
+                                    font.pixelSize: settingsScreen._fpx(Theme.fontSmall)
+                                    color: settingsScreen._textDim
+                                }
+
+                                Repeater {
+                                    model: padAppearance.pads
+                                    Item {
+                                        width: padCol.width
+                                        height: modelData.steamVirtual ? steamNote.implicitHeight + settingsScreen._px(8)
+                                                                       : Math.max(settingsScreen._px(40), padSel.implicitHeight)
+                                        Label {
+                                            id: steamNote
+                                            visible: modelData.steamVirtual
+                                            width: parent.width
+                                            wrapMode: Text.WordWrap
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: qsTr("⚠ Steam Input is wrapping a controller for StreamLight. The host then gets Steam's version of it, without gyro or touchpad. In Steam, open StreamLight's Properties › Controller and choose Disable Steam Input; use Steam Input on the host PC instead.")
+                                            font.family: Theme.family
+                                            font.pixelSize: settingsScreen._fpx(Theme.fontSmall)
+                                            color: Theme.warning
+                                        }
+                                        Label {
+                                            visible: !modelData.steamVirtual
+                                            anchors.left: parent.left
+                                            anchors.right: padSel.left
+                                            anchors.rightMargin: settingsScreen._px(12)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            elide: Text.ElideRight
+                                            text: modelData.name
+                                            font.family: Theme.family
+                                            font.pixelSize: settingsScreen._fpx(Theme.fontBody)
+                                            color: settingsScreen._text
+                                        }
+                                        SegmentedSelector {
+                                            id: padSel
+                                            visible: !modelData.steamVirtual
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            labels: [qsTr("Auto"), qsTr("DualSense"), qsTr("Switch Pro"), qsTr("Xbox")]
+                                            currentIndex: modelData.appearance
+                                            onActivated: function(i) {
+                                                SdlGamepadKeyNavigation.setGamepadAppearance(modelData.vendor, modelData.product, i)
+                                                padAppearance.refresh()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 

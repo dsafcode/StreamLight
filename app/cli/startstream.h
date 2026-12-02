@@ -33,6 +33,9 @@ public:
     ~Launcher();
     // A Workspace screen (--screen-index): streams Remote Monitor by its fixed identity.
     void setWorkspaceScreen(bool workspaceScreen);
+    // `workspace <host>`: the session comes from here instead (WorkspaceManager), once the
+    // host is found and online. Null with `error` set when the Workspace cannot start.
+    void setSessionFactory(std::function<Session*(NvComputer*, QString& error)> factory);
     Q_INVOKABLE void execute(ComputerManager *manager);
     Q_INVOKABLE void quitRunningApp();
     Q_INVOKABLE bool isExecuted() const;

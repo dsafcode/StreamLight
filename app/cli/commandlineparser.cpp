@@ -161,6 +161,7 @@ GlobalCommandLineParser::ParseResult GlobalCommandLineParser::parse(const QStrin
         "  quit            Quit the currently running app\n"
         "  stream          Start streaming an app\n"
         "  pair            Pair a new host\n"
+        "  workspace       Start a host's saved Workspace on every chosen monitor\n"
         "\n"
         "See 'moonlight <action> --help' for help of specific action."
     );
@@ -196,6 +197,8 @@ GlobalCommandLineParser::ParseResult GlobalCommandLineParser::parse(const QStrin
                 return PairRequested;
             } else if (action == "list") {
                 return ListRequested;
+            } else if (action == "workspace") {
+                return WorkspaceRequested;
             }
         }
 
@@ -243,6 +246,31 @@ void QuitCommandLineParser::parse(const QStringList &args)
 QString QuitCommandLineParser::getHost() const
 {
     return m_Host;
+}
+
+void WorkspaceCommandLineParser::parse(const QStringList &args)
+{
+    CommandLineParser parser;
+    parser.setupCommonOptions();
+    parser.setApplicationDescription(
+        "\n"
+        "Starts the Workspace saved for the given host in StreamLight: one stream per chosen\n"
+        "monitor, the host's virtual screens arranged like the monitors on this PC."
+    );
+    parser.addPositionalArgument("workspace", "start a Workspace");
+    parser.addPositionalArgument("host", "Host computer name, UUID, or IP address", "<host>");
+
+    if (!parser.parse(args)) {
+        parser.showError(parser.errorText());
+    }
+    parser.handleUnknownOptions();
+    parser.handleHelpAndVersionOptions();
+
+    auto posArgs = parser.positionalArguments();
+    if (posArgs.length() < 2) {
+        parser.showError("Host not provided");
+    }
+    m_Host = posArgs.at(1);
 }
 
 PairCommandLineParser::PairCommandLineParser()

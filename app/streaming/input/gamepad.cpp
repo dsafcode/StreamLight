@@ -6,6 +6,7 @@
 #include "streaming/input/dualsensehaptics.h"
 #include "backend/uisound.h"
 #include "settings/mappingmanager.h"
+#include "settings/gamepadidentity.h"
 #include "utils.h"
 #include "streaming/video/streamsettingsoverlay.h"
 
@@ -901,6 +902,23 @@ void SdlInputHandler::handleControllerDeviceEvent(SDL_ControllerDeviceEvent* eve
                 type = LI_CTYPE_UNKNOWN;
             }
             break;
+        }
+
+        // "Appear on host as" (multi-screen plan, C2): a choice saved for this controller model
+        // replaces what SDL detected. Auto, the default, leaves it as it was.
+        {
+            static_assert(GamepadIdentity::kTypeXbox == LI_CTYPE_XBOX &&
+                          GamepadIdentity::kTypePlayStation == LI_CTYPE_PS &&
+                          GamepadIdentity::kTypeNintendo == LI_CTYPE_NINTENDO,
+                          "GamepadIdentity's copies of LI_CTYPE_* must match Limelight.h");
+            const GamepadIdentity::Appearance appearance = GamepadIdentity::appearance(vendorId, productId);
+            if (appearance != GamepadIdentity::Auto) {
+                const uint8_t forced = GamepadIdentity::toArrivalType(appearance, type);
+                SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                            "Gamepad %d appears on the host as type %d (detected %d), as chosen in Settings",
+                            state->index, forced, type);
+                type = forced;
+            }
         }
 
         // If this is a PlayStation controller that doesn't have a touchpad button mapped,

@@ -100,6 +100,19 @@ public:
         // Occurs when a computer is updated
         case Event::ComputerUpdated:
             if (m_State == StateSeekApp) {
+                if (m_SessionFactory) {
+                    m_TimeoutTimer->stop();
+                    QString error;
+                    session = m_SessionFactory(m_Computer, error);
+                    if (session == nullptr) {
+                        m_State = StateFailure;
+                        emit q->failed(error);
+                        break;
+                    }
+                    m_State = StateStartSession;
+                    emit q->sessionCreated(QStringLiteral("Workspace"), session, QUrl(), false);
+                    break;
+                }
                 int index = getAppIndex();
                 if (-1 != index || m_WorkspaceScreen) {
                     // A Workspace screen always streams Remote Monitor, found by its fixed
@@ -210,6 +223,7 @@ public:
     StreamingPreferences *m_Preferences;
     std::function<void(StreamingPreferences*)> m_CommandLineOptions;
     bool m_WorkspaceScreen = false;
+    std::function<Session*(NvComputer*, QString&)> m_SessionFactory;
     ComputerManager *m_ComputerManager;
     ComputerSeeker *m_ComputerSeeker;
     NvComputer *m_Computer;
@@ -244,6 +258,12 @@ void Launcher::setWorkspaceScreen(bool workspaceScreen)
 {
     Q_D(Launcher);
     d->m_WorkspaceScreen = workspaceScreen;
+}
+
+void Launcher::setSessionFactory(std::function<Session*(NvComputer*, QString&)> factory)
+{
+    Q_D(Launcher);
+    d->m_SessionFactory = std::move(factory);
 }
 
 void Launcher::execute(ComputerManager *manager)

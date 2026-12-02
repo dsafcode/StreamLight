@@ -4,6 +4,8 @@
 #include "settings/playtime.h"
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
+#include "streaming/multiscreencoordinator.h"
+#include "settings/gamepadidentity.h"
 #include "backend/nvhttp.h"
 #include "streaming/vrrratepolicy.h"
 #include "backend/richpresencemanager.h"
@@ -1741,6 +1743,21 @@ bool Session::validateLaunch(SDL_Window* testWindow)
         emitLaunchWarning(tr("An attached gamepad has no mapping and won't be usable. Visit the StreamLight help to resolve this."));
     }
 
+    // Steam Input wrapping a pad for StreamLight (multi-screen plan, C4): the host would get
+    // Steam's translation — no gyro, no touchpad — instead of the pad. Said once; Settings ›
+    // Controllers keeps saying it while it applies.
+    if (!m_Preferences->multiScreen.noGamepads && !GamepadIdentity::steamNoticeShown()) {
+        bool steamVirtualPad = false;
+        for (int i = 0; i < SDL_NumJoysticks(); i++) {
+            steamVirtualPad = steamVirtualPad ||
+                GamepadIdentity::isSteamVirtualPad(SDL_JoystickGetDeviceVendor(i), SDL_JoystickGetDeviceProduct(i));
+        }
+        if (steamVirtualPad) {
+            GamepadIdentity::markSteamNoticeShown();
+            emitLaunchWarning(tr("Steam Input is wrapping your controller, so the host gets Steam's version of it without gyro or touchpad. In Steam, turn Steam Input off for StreamLight (Properties › Controller › Disable Steam Input), and use Steam Input on the host PC instead."));
+        }
+    }
+
     // If we removed all codecs with the checks above, use H.264 as the codec of last resort.
     if (m_SupportedVideoFormats.empty()) {
         m_SupportedVideoFormats.append(VIDEO_FORMAT_H264);
@@ -2681,6 +2698,15 @@ void Session::start()
     // We're now active
     s_ActiveSession = this;
 
+    // A Workspace's extra screen reports to its coordinator (multi-screen plan, B2).
+    if (m_WorkspaceLink == nullptr && m_Preferences->multiScreen.isActive() &&
+            !m_Preferences->multiScreen.workspaceId.isEmpty()) {
+        m_WorkspaceLink = new WorkspaceLink(m_Preferences->multiScreen.workspaceId,
+                                            m_Preferences->multiScreen.screenIndex, this);
+        // connectionStarted comes from the connection thread: queued to the link's thread.
+        connect(this, &Session::connectionStarted, m_WorkspaceLink, &WorkspaceLink::notifyUp);
+    }
+
     // Initialize the gamepad code with our preferences
     // NB: m_InputHandler must be initialize before starting the connection.
     m_InputHandler = new SdlInputHandler(*m_Preferences, m_StreamConfig.width, m_StreamConfig.height);
@@ -3225,6 +3251,11 @@ void Session::exec()
         case SDL_QUIT:
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                         "Quit event received");
+            // A Workspace screen: the user ending this window ends the whole Workspace; a
+            // broken stream only this screen, which the coordinator starts again once.
+            if (m_WorkspaceLink != nullptr) {
+                m_WorkspaceLink->notifyEnded(m_UnexpectedTermination);
+            }
             goto DispatchDeferredCleanup;
 
         case SDL_APP_WILLENTERBACKGROUND:

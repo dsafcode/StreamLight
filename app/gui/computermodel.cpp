@@ -169,6 +169,8 @@ QVariant ComputerModel::data(const QModelIndex& index, int role) const
         return computer->streamTweakEnabled;
     case AsleepRole:
         return computer->heldAsleep;
+    case MultiScreenRole:
+        return computer->multiScreenVersion;
     case PyroWaveTestRole:
         return !(computer->serverCodecModeSupport & SCM_PYROWAVE) ? 0 : computer->pyrowaveTestable ? 2 : 1;
     case ServerRestartRole: {
@@ -262,6 +264,7 @@ QHash<int, QByteArray> ComputerModel::roleNames() const
     names[StreamTweakEnabledRole] = "streamTweakEnabled";
     names[AsleepRole] = "asleep";
     names[PyroWaveTestRole] = "pyroWaveTest";
+    names[MultiScreenRole] = "multiScreen";
     names[ServerRestartRole] = "serverRestart";
 
     return names;

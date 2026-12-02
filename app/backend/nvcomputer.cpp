@@ -2,6 +2,7 @@
 #include "nvapp.h"
 #include "settings/compatfetcher.h"
 #include "settings/playtime.h"
+#include "streaming/multiscreenoptions.h"
 
 #include <QUdpSocket>
 #include <QHostInfo>
@@ -306,6 +307,11 @@ NvComputer::NvComputer(NvHTTP& http, QString serverInfo)
     // PyroWave Test (7.0.0): Vibeshine/Vibepollo 2.0.1 announce their paired UDP probe here.
     this->pyrowaveTestable = NvHTTP::getXmlString(serverInfo, "PyroWaveUdpProbeVersion") == "1" &&
                              NvHTTP::getXmlString(serverInfo, "PyroWaveUdpProbeBurstVersion") == "1";
+
+    // Absent on every other server, which reads back as 0: no Workspace.
+    this->multiScreenVersion = qMax(0, NvHTTP::getXmlString(serverInfo, "MultiScreenVersion").toInt());
+    this->multiScreenMax = qBound(0, NvHTTP::getXmlString(serverInfo, "MultiScreenMax").toInt(),
+                                  MultiScreenOptions::kMaxScreens);
 
     QString maxLumaPixelsHEVC = NvHTTP::getXmlString(serverInfo, "MaxLumaPixelsHEVC");
     if (!maxLumaPixelsHEVC.isEmpty()) {
@@ -797,6 +803,8 @@ bool NvComputer::update(const NvComputer& that)
     ASSIGN_IF_CHANGED(serverCodecModeSupport);
     ASSIGN_IF_CHANGED(pyrowaveHostLinkMbps);
     ASSIGN_IF_CHANGED(pyrowaveTestable);
+    ASSIGN_IF_CHANGED(multiScreenVersion);
+    ASSIGN_IF_CHANGED(multiScreenMax);
     ASSIGN_IF_CHANGED(currentGameId);
     ASSIGN_IF_CHANGED(activeAddress);
     ASSIGN_IF_CHANGED(state);

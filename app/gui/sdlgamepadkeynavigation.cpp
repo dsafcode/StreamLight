@@ -2,6 +2,7 @@
 #include "settings/inputhints.h"
 
 #include <QKeyEvent>
+#include <QSet>
 #include <QMouseEvent>
 #include <QGuiApplication>
 #include <QWindow>
@@ -18,6 +19,7 @@
 #endif
 
 #include "settings/mappingmanager.h"
+#include "settings/gamepadidentity.h"
 #include "backend/uisound.h"
 #include "backend/xboxpadpower.h"
 
@@ -1095,6 +1097,43 @@ void SdlGamepadKeyNavigation::updateTimerState()
 void SdlGamepadKeyNavigation::setUiNavMode(bool uiNavMode)
 {
     m_UiNavMode = uiNavMode;
+}
+
+QVariantList SdlGamepadKeyNavigation::connectedGamepadDetails()
+{
+    QVariantList list;
+    if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
+        return list;
+    }
+    QSet<quint32> seen;
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        const uint16_t vendor = SDL_JoystickGetDeviceVendor(i);
+        const uint16_t product = SDL_JoystickGetDeviceProduct(i);
+        const quint32 id = (quint32(vendor) << 16) | product;
+        if (seen.contains(id)) {
+            continue;
+        }
+        seen.insert(id);
+        const bool steamVirtual = GamepadIdentity::isSteamVirtualPad(vendor, product);
+        if (!SDL_IsGameController(i) && !steamVirtual) {
+            continue;
+        }
+        const char* name = SDL_IsGameController(i) ? SDL_GameControllerNameForIndex(i) : SDL_JoystickNameForIndex(i);
+        list.append(QVariantMap {
+            {"name", QString::fromUtf8(name ? name : "Controller")},
+            {"vendor", int(vendor)},
+            {"product", int(product)},
+            {"appearance", int(GamepadIdentity::appearance(vendor, product))},
+            {"steamVirtual", steamVirtual},
+        });
+    }
+    return list;
+}
+
+void SdlGamepadKeyNavigation::setGamepadAppearance(int vendorId, int productId, int appearance)
+{
+    GamepadIdentity::setAppearance(uint16_t(vendorId), uint16_t(productId),
+                                   GamepadIdentity::Appearance(qBound(0, appearance, 3)));
 }
 
 int SdlGamepadKeyNavigation::getConnectedGamepads()

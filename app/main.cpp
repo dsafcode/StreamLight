@@ -46,6 +46,7 @@
 #include "cli/startstream.h"
 #include "cli/pair.h"
 #include "cli/commandlineparser.h"
+#include "gui/workspacemanager.h"
 #include "singleinstance.h"
 #include "path.h"
 #include "logfile.h"
@@ -1242,6 +1243,11 @@ int main(int argc, char *argv[])
                                            [](QQmlEngine* qmlEngine, QJSEngine*) -> QObject* {
                                                return SignInLaunch::get(qmlEngine);
                                            });
+    qmlRegisterSingletonType<WorkspaceManager>("WorkspaceManager", 1, 0,
+                                               "WorkspaceManager",
+                                               [](QQmlEngine* qmlEngine, QJSEngine*) -> QObject* {
+                                                   return WorkspaceManager::get(qmlEngine);
+                                               });
     qmlRegisterSingletonType<TvLink>("TvLink", 1, 0,
                                      "TvLink",
                                      [](QQmlEngine* qmlEngine, QJSEngine*) -> QObject* {
@@ -1322,6 +1328,25 @@ int main(int argc, char *argv[])
             engine.rootContext()->setContextProperty("launcher", launcher);
             break;
         }
+    case GlobalCommandLineParser::WorkspaceRequested:
+        {
+            // The desktop shortcut and the sign-in entry (multi-screen plan, B3): the same
+            // launch screen as `stream`, with the session built from the host's saved Workspace.
+            initialView = "qrc:/gui/CliStartStreamSegue.qml";
+            WorkspaceCommandLineParser workspaceParser;
+            workspaceParser.parse(app.arguments());
+            auto launcher = new CliStartStream::Launcher(
+                workspaceParser.getHost(), QStringLiteral("Remote Monitor"),
+                StreamingPreferences::get(), nullptr, &app);
+            launcher->setSessionFactory([](NvComputer* computer, QString& error) -> Session* {
+                Session* session = WorkspaceManager::get()->createSession(computer);
+                if (session == nullptr)
+                    error = WorkspaceManager::get()->lastError();
+                return session;
+            });
+            engine.rootContext()->setContextProperty("launcher", launcher);
+            break;
+        }
     case GlobalCommandLineParser::QuitRequested:
         {
             initialView = "qrc:/gui/CliQuitStreamSegue.qml";
@@ -1396,6 +1421,10 @@ int main(int argc, char *argv[])
     }
 
     int err = app.exec();
+
+    // A Workspace still ending (its other screens closing, Disconnect Monitor on the way to the
+    // host) finishes first: a launch from the desktop shortcut quits the moment screen 0 ends.
+    WorkspaceManager::get()->drain(15000);
 
     // Give worker tasks time to properly exit. Fixes PendingQuitTask
     // sometimes freezing and blocking process exit.

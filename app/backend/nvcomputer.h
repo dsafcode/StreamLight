@@ -114,6 +114,10 @@ public:
     uint32_t pyrowaveHostLinkMbps = 0;
     // The host offers the PyroWave Test's UDP probe (7.0.0; Vibeshine/Vibepollo 2.0.1+).
     bool pyrowaveTestable = false;
+    // Workspace support (multi-screen plan, A2/B3): /serverinfo MultiScreenVersion and
+    // MultiScreenMax from a Vibepollo `multiscreen` host. Zero means none: no Workspace entry.
+    int multiScreenVersion = 0;
+    int multiScreenMax = 0;
     QString gpuModel;
     bool isSupportedServerVersion;
     // Transient: when true, uniqueAddresses() returns tailscaleAddress first so the

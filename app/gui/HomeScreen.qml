@@ -12,6 +12,7 @@ import SdlGamepadKeyNavigation 1.0
 import SystemProperties 1.0
 import AppUpdate 1.0
 import PyroWaveTest 1.0
+import WorkspaceManager 1.0
 
 /*
  * Home — the stage.
@@ -1633,6 +1634,7 @@ FocusScope {
                     asleep:            model.asleep,
                     serverRestart:     model.serverRestart,
                     pyroWaveTest:      model.pyroWaveTest,
+                    multiScreen:       model.multiScreen,
                     serverSupported:   model.serverSupported,
                     details:           model.details,
                     address:           model.address,
@@ -2471,6 +2473,12 @@ FocusScope {
             hostOptionsDialog.open()
             break
 
+        case "workspace":
+            workspaceDialog.hostUuid = hostUuidAt(h.index)
+            workspaceDialog.hostName = h.name
+            workspaceDialog.open()
+            break
+
         case "pyrowaveTest":
             pyroWaveTestDialog.hostUuid = hostUuidAt(h.index)
             pyroWaveTestDialog.hostName = h.name
@@ -2684,6 +2692,10 @@ FocusScope {
         // host section (StreamTweak's mark on the card): its Dashboard and its access page. Their
         // actions are still here — runAction("linkSpeed" / "updateHost" / "requestStAuth") — and
         // the section calls them through runActionFor(), so one implementation serves both.
+        // Workspace (multi-screen plan, B3): only on a host that reports MultiScreenVersion.
+        if (h.online && h.paired && (h.multiScreen > 0 || WorkspaceManager.previewAllHosts))
+            items.push({ kind: "workspace", icon: "🖥️", label: qsTr("Workspace"),
+                         note: WorkspaceManager.hasSavedConfig(hostUuidAt(h.index)) ? "" : qsTr("set up") })
         items.push({ kind: "testNetwork", icon: "📡", label: qsTr("Test Network") })
         // PyroWave Test (7.0.0): only on a host that offers PyroWave at all. Greyed with the
         // reason when it can't run; once run, the tile says when and what it found.
@@ -2777,6 +2789,37 @@ FocusScope {
     PairDialog { id: pairDialog }
 
     // PyroWave Test (7.0.0), from Options. The notice after "Use" is the shell's.
+    // STREAMLIGHT_WORKSPACE_PREVIEW=2: open the dashboard for the first host, for screenshots.
+    Timer {
+        interval: 4000
+        running: WorkspaceManager.previewOpen
+        onTriggered: {
+            workspaceDialog.hostUuid = homeScreen.hostUuidAt(0)
+            workspaceDialog.hostName = qsTr("Preview")
+            workspaceDialog.open()
+        }
+    }
+
+    // The Workspace dashboard: monitors, main screen, per-screen modes, Start.
+    WorkspaceDialog {
+        id: workspaceDialog
+        onStartRequested: function(session) {
+            var comp = Qt.createComponent("StreamSegue.qml")
+            if (comp.status !== Component.Ready) {
+                console.warn("[workspace] StreamSegue.qml not ready:", comp.errorString())
+                return
+            }
+            var segue = comp.createObject(stackView, {
+                "appName":  qsTr("Workspace"),
+                "session":  session,
+                "isResume": false
+            })
+            if (Window.window) Window.window.markStreamLaunching()
+            stackView.push(segue)
+        }
+        onClosed: navRoot.forceActiveFocus()
+    }
+
     PyroWaveTestDialog {
         id: pyroWaveTestDialog
         notify: function(text) { if (homeScreen.appShell) homeScreen.appShell.notice(text) }
