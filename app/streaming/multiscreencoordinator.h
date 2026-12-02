@@ -94,6 +94,19 @@ private:
 };
 
 /**
+ * Keeps a Workspace screen's process at full speed while it streams. Only one screen has the
+ * keyboard focus, so Windows treats every other screen's process as a background app; on a
+ * laptop it may then throttle it (EcoQoS: efficiency cores, coarse timers), and the pointer lags
+ * on that screen. enter() opts the process out of power throttling and raises its priority to
+ * above normal; leave() hands both back to Windows. No-ops outside Windows.
+ */
+namespace WorkspaceProcessQos
+{
+void enter();
+void leave();
+}
+
+/**
  * The child's end of the link (a process started with --workspace-id). Created by the Session
  * of a Workspace screen; reports its connection and how it ended, and ends the session when
  * the coordinator says "quit".

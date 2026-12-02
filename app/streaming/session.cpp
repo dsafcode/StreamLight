@@ -3164,6 +3164,11 @@ void Session::exec()
     // sleep precision and more accurate callback timing.
     SDL_SetHint(SDL_HINT_TIMER_RESOLUTION, "1");
 
+    // A Workspace screen without the focus must not be throttled as a background app.
+    if (m_Preferences->multiScreen.isActive()) {
+        WorkspaceProcessQos::enter();
+    }
+
     int currentDisplayIndex = SDL_GetWindowDisplayIndex(m_Window);
 
     // Now that we're about to stream, any SDL_QUIT event is expected
@@ -3687,6 +3692,9 @@ DispatchDeferredCleanup:
     m_InputHandler->setCaptureActive(false);
     SDL_EnableScreenSaver();
     SDL_SetHint(SDL_HINT_TIMER_RESOLUTION, "0");
+    if (m_Preferences->multiScreen.isActive()) {
+        WorkspaceProcessQos::leave();
+    }
     if (QGuiApplication::platformName() == "eglfs") {
         QGuiApplication::restoreOverrideCursor();
     }

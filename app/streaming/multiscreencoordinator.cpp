@@ -14,6 +14,10 @@
 #include <QThread>
 #include <QTimer>
 
+#ifdef Q_OS_WIN32
+#include <Windows.h>
+#endif
+
 MultiScreenCoordinator::MultiScreenCoordinator(NvComputer* computer, QList<WorkspaceScreenPlan> plans,
                                                MultiScreenOptions::HostLayout layout, bool removeOnEnd,
                                                QObject* parent)
@@ -301,6 +305,46 @@ void MultiScreenCoordinator::disconnectMonitors()
 }
 
 // ── The child's end ────────────────────────────────────────────────────────────────────
+
+namespace WorkspaceProcessQos
+{
+
+#ifdef Q_OS_WIN32
+static DWORD s_PreviousPriorityClass = 0;
+#endif
+
+void enter()
+{
+#ifdef Q_OS_WIN32
+    PROCESS_POWER_THROTTLING_STATE state {};
+    state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+    state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+    state.StateMask = 0;  // controlled and off: never throttled, timer requests honoured
+    const bool unthrottled = SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state));
+
+    if (s_PreviousPriorityClass == 0) {
+        s_PreviousPriorityClass = GetPriorityClass(GetCurrentProcess());
+    }
+    const bool raised = SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+    qInfo() << "[workspace] power throttling" << (unthrottled ? "off" : "unchanged") << "- priority"
+            << (raised ? "above normal" : "unchanged");
+#endif
+}
+
+void leave()
+{
+#ifdef Q_OS_WIN32
+    PROCESS_POWER_THROTTLING_STATE state {};
+    state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;  // masks 0: Windows decides again
+    SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state));
+    if (s_PreviousPriorityClass != 0) {
+        SetPriorityClass(GetCurrentProcess(), s_PreviousPriorityClass);
+        s_PreviousPriorityClass = 0;
+    }
+#endif
+}
+
+} // namespace WorkspaceProcessQos
 
 WorkspaceLink::WorkspaceLink(const QString& workspaceId, int screenIndex, Session* session)
     : QObject(session),

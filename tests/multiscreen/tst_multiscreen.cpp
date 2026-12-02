@@ -227,6 +227,51 @@ private slots:
         QVERIFY(plans[1].hostRect.right() < plans[0].hostRect.left());
     }
 
+    void planKeepsTheDeskOrderWithAFullSizeLaptopScreen()
+    {
+        // The desk as reported on 2026-12-02: laptop | U28E590 | LG TV (main). The main and the
+        // U28E590 stream at 2560x1440 (scaled from 4K), the laptop at its own 1920x1200.
+        QList<WorkspaceMonitor> monitors {
+            monitor("LG", 0, 0, 3840, 2160, 120, true, true),
+            monitor("U28", -3840, 0, 3840, 2160, 60, false, false),
+            monitor("LAPTOP", -5760, 406, 1920, 1200, 165, false, false),
+        };
+        WorkspaceConfig c = WorkspaceConfig::defaults(monitors);
+        c.screens[0].width = 2560;
+        c.screens[0].height = 1440;
+        c.screens[1].width = 2560;
+        c.screens[1].height = 1440;
+        const QList<WorkspaceScreenPlan> plans = WorkspacePlanner::planScreens(c, monitors);
+        QCOMPARE(plans.size(), 3);
+        QCOMPARE(plans[0].monitorKey, QStringLiteral("LG"));
+        QCOMPARE(plans[0].hostRect, QRect(0, 0, 2560, 1440));
+        QCOMPARE(plans[1].monitorKey, QStringLiteral("LAPTOP"));
+        QCOMPARE(plans[2].monitorKey, QStringLiteral("U28"));
+        QCOMPARE(plans[2].hostRect, QRect(-2560, 0, 2560, 1440));       // touching the main
+        QCOMPARE(plans[1].hostRect, QRect(-2560 - 1920, 271, 1920, 1200)); // touching the U28
+        for (int i = 0; i < plans.size(); i++)
+            for (int j = i + 1; j < plans.size(); j++)
+                QVERIFY(!plans[i].hostRect.intersects(plans[j].hostRect));
+    }
+
+    void planPlacesScreensAboveAndRight()
+    {
+        QList<WorkspaceMonitor> monitors {
+            monitor("MAIN", 0, 0, 1920, 1080, 60, false, true),
+            monitor("TOP", 0, -1080, 1920, 1080, 60, false, false),
+            monitor("RIGHT", 1920, 540, 1280, 1024, 60, false, false),
+        };
+        const QList<WorkspaceScreenPlan> plans =
+            WorkspacePlanner::planScreens(WorkspaceConfig::defaults(monitors), monitors);
+        QCOMPARE(plans.size(), 3);
+        for (const WorkspaceScreenPlan& p : plans) {
+            if (p.monitorKey == QStringLiteral("TOP"))
+                QCOMPARE(p.hostRect, QRect(0, -1080, 1920, 1080));
+            if (p.monitorKey == QStringLiteral("RIGHT"))
+                QCOMPARE(p.hostRect, QRect(1920, 540, 1280, 1024));
+        }
+    }
+
     void planEmptyWithoutAnEnabledMain()
     {
         WorkspaceConfig c = WorkspaceConfig::defaults(twoMonitors());
