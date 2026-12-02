@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>res/no_app_image.png</file>
+        <file>res/workspace_tile.png</file>
         <file alias="changelog.txt">../changelog.txt</file>
         <file alias="sounds/move.wav">res/sounds/move.wav</file>
         <file alias="sounds/confirm.wav">res/sounds/confirm.wav</file>

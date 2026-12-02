@@ -2694,7 +2694,7 @@ FocusScope {
         // the section calls them through runActionFor(), so one implementation serves both.
         // Workspace (multi-screen plan, B3): only on a host that reports MultiScreenVersion.
         if (h.online && h.paired && (h.multiScreen > 0 || WorkspaceManager.previewAllHosts))
-            items.push({ kind: "workspace", icon: "🖥️", label: qsTr("Workspace"),
+            items.push({ kind: "workspace", icon: "🖥️", label: qsTr("Workspace setup"),
                          note: WorkspaceManager.hasSavedConfig(hostUuidAt(h.index)) ? "" : qsTr("set up") })
         items.push({ kind: "testNetwork", icon: "📡", label: qsTr("Test Network") })
         // PyroWave Test (7.0.0): only on a host that offers PyroWave at all. Greyed with the

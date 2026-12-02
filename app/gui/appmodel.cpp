@@ -4,6 +4,34 @@
 #include "settings/appsettings.h"
 #include "settings/playtime.h"
 #include "settings/streamingpreferences.h"
+#include "gui/workspacemanager.h"
+
+namespace {
+
+/**
+ * The host's list plus the entries StreamLight adds itself: the Workspace tile on a host that
+ * reports MultiScreenVersion (multi-screen plan, B3). Every place the model takes the host's
+ * list goes through here, so comparing against m_AllApps stays like for like.
+ */
+QVector<NvApp> withClientEntries(const NvComputer* computer)
+{
+    QVector<NvApp> list = computer->appList;
+    if (computer->multiScreenVersion > 0) {
+        NvApp tile;
+        tile.id = kWorkspaceTileAppId;
+        tile.uuid = kWorkspaceTileUuid;
+        tile.name = QStringLiteral("Workspace");
+        list.append(tile);
+    }
+    return list;
+}
+
+bool isWorkspaceTile(const NvApp& app)
+{
+    return hostControlKind(app.id, app.uuid, app.name) == HostControl::Workspace;
+}
+
+} // namespace
 
 AppModel::AppModel(QObject *parent)
     : QAbstractListModel(parent)
@@ -32,7 +60,7 @@ void AppModel::initialize(ComputerManager* computerManager, int computerIndex, b
     m_ShowHiddenGames = showHiddenGames;
     m_CategoryOverrides = PlaytimeManager::get()->categoryOverridesOn(m_Computer->uuid);
 
-    updateAppList(m_Computer->appList);
+    updateAppList(withClientEntries(m_Computer));
 }
 
 int AppModel::getRunningAppId()
@@ -258,6 +286,12 @@ Session* AppModel::createSessionForApp(int appIndex)
     }
     NvApp app = m_VisibleApps.at(appIndex);
 
+    // The Workspace tile starts this host's saved Workspace (its defaults if none was saved):
+    // one stream per chosen monitor. Null with WorkspaceManager.lastError() when it cannot.
+    if (isWorkspaceTile(app)) {
+        return WorkspaceManager::get()->createSession(m_Computer);
+    }
+
     // Apply this game's per-app overrides on top of a clone of the global
     // preferences (the global object is never mutated). The clone is owned by
     // the Session.
@@ -357,6 +391,9 @@ QVariant AppModel::data(const QModelIndex &index, int role) const
     case RunningRole:
         return m_Computer->currentGameId == app.id;
     case BoxArtRole:
+        // The Workspace tile is ours: the host has no cover for it.
+        if (isWorkspaceTile(app))
+            return QUrl(QStringLiteral("qrc:/res/workspace_tile.png"));
         // FIXME: const-correctness
         return const_cast<BoxArtManager&>(m_BoxArtManager).loadBoxArt(m_Computer, app);
     case HiddenRole:
@@ -409,7 +446,7 @@ QVariant AppModel::data(const QModelIndex &index, int role) const
     case IsAppRole:
         return isApp(app);
     case MovableRole:
-        return !isHostControlEntry(app);
+        return !isHostControlEntry(app) && !isWorkspaceTile(app);
     case ControlRole:
         return hostControlName(hostControlKind(app.id, app.uuid, app.name));
     default:
@@ -761,8 +798,8 @@ void AppModel::handleComputerStateChanged(NvComputer* computer)
     // First, process additions/removals from the app list. This
     // is required because the new game may now be running, so
     // we can't check that first.
-    if (computer->appList != m_AllApps) {
-        updateAppList(computer->appList);
+    if (withClientEntries(computer) != m_AllApps) {
+        updateAppList(withClientEntries(computer));
     }
 
     // Finally, process changes to the active app

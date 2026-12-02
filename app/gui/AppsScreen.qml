@@ -4,6 +4,7 @@ import QtQuick.Controls.Material 2.2
 import QtQuick.Window 2.2
 
 import AppModel 1.0
+import WorkspaceManager 1.0
 import Theme 1.0
 import ComputerManager 1.0
 import StreamingPreferences 1.0
@@ -233,6 +234,10 @@ FocusScope {
     function launchSegue(name, art, session, resume, appId) {
         if (!session) {
             console.warn("[launch] no session for " + name)
+            // The Workspace tile (nvapp.h kWorkspaceTileAppId) says why it could not start:
+            // a game running on the host, no main monitor chosen, a host without the feature.
+            if (appId === 2147483400 && WorkspaceManager.lastError() !== "")
+                appsRoot.showHostNotice(WorkspaceManager.lastError(), false, appId, name)
             return
         }
         appsRoot._resumeCursorTo = name
@@ -2519,7 +2524,8 @@ FocusScope {
                 // A new launch goes through the lock check first (7.0.0, #35). A rejoin and a
                 // host control do not: a session is already up, and the PIN pad's Desktop
                 // session would have to replace it — see HomeScreen.launchWhenUnlocked().
-                if (runningId === 0 && model.control === "") {
+                // The Workspace tile is a new launch like any app: through the lock check.
+                if (runningId === 0 && (model.control === "" || model.control === "workspace")) {
                     appsRoot.launchNew(model.name, model.boxart, model.appid)
                     return
                 }

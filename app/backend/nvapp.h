@@ -62,6 +62,15 @@ inline bool isSystemApp(const QString& name)
  * copy carries the game's own title — while the ids and UUIDs are the server's stable identity.
  * The Vibepollo UUIDs are Apollo's older entries, which that server still ships beside them.
  */
+/**
+ * The Workspace tile (multi-screen plan, B3): an entry StreamLight adds to the app list of a
+ * host that reports MultiScreenVersion, so a Workspace starts like the desktop does, from the
+ * apps. The host never sends it; the id is outside every range the servers use (their
+ * controls are 2147483501-616) and the UUID names this client.
+ */
+inline constexpr int kWorkspaceTileAppId = 2147483400;
+inline const QLatin1String kWorkspaceTileUuid("streamlight-workspace-tile");
+
 enum class HostControl
 {
     None,
@@ -73,10 +82,14 @@ enum class HostControl
     RemoteInput,
     RunningGame,
     VirtualDisplay,
+    Workspace,
 };
 
 inline HostControl hostControlKind(int id, const QString& uuid, const QString& name)
 {
+    if (id == kWorkspaceTileAppId && uuid == kWorkspaceTileUuid)
+        return HostControl::Workspace;
+
     // remote_session::synthetic_uuid(): the control's enum value as the last digit, 1..7.
     static const QLatin1String synthPrefix("9a1c5a25-58fe-40e0-b9aa-7d3f0000000");
     if (uuid.size() == synthPrefix.size() + 1 && uuid.startsWith(synthPrefix, Qt::CaseInsensitive)) {
@@ -134,6 +147,7 @@ inline QString hostControlName(HostControl c)
     case HostControl::RemoteInput:       return QStringLiteral("remoteInput");
     case HostControl::RunningGame:       return QStringLiteral("runningGame");
     case HostControl::VirtualDisplay:    return QStringLiteral("virtualDisplay");
+    case HostControl::Workspace:         return QStringLiteral("workspace");
     default:                             return QString();
     }
 }
@@ -172,9 +186,11 @@ inline int appSortOrder(const QString& name, const QString& lastPlayedName = QSt
     if (!pinned.isEmpty() && pinned.contains(normaliseGameName(name))) return 1;
     const QString n = name.trimmed();
     if (isDesktopName(n)) return 2;
-    if (n.compare(QStringLiteral("Virtual Display"), Qt::CaseInsensitive) == 0) return 3;
-    if (n.compare(QStringLiteral("Steam Big Picture"), Qt::CaseInsensitive) == 0) return 4;
-    return 5;
+    // The Workspace tile sits beside the desktop: both open the host's desktop.
+    if (n.compare(QStringLiteral("Workspace"), Qt::CaseInsensitive) == 0) return 3;
+    if (n.compare(QStringLiteral("Virtual Display"), Qt::CaseInsensitive) == 0) return 4;
+    if (n.compare(QStringLiteral("Steam Big Picture"), Qt::CaseInsensitive) == 0) return 5;
+    return 6;
 }
 
 class NvApp
@@ -243,7 +259,8 @@ inline bool isAppsCategory(const NvApp& app)
 inline bool isHostControlEntry(const NvApp& app)
 {
     const HostControl c = hostControlKind(app.id, app.uuid, app.name);
-    if (c == HostControl::VirtualDisplay)
+    // Launchers, like Desktop: on ALL as well as APPS.
+    if (c == HostControl::VirtualDisplay || c == HostControl::Workspace)
         return false;
     if (c != HostControl::None)
         return true;
