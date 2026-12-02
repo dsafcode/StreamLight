@@ -219,21 +219,28 @@ inline void mirrorClientArrangement(QList<WorkspaceScreenPlan>& plans, const QLi
     const double sy = main.height() > 0 ? double(plans.first().height) / main.height() : 1.0;
 
     QList<QRect> placed;
+    QList<QRect> placedClient;
     for (WorkspaceScreenPlan& plan : plans) {
         const QRect client = monitors.at(plan.clientMonitor).geometry;
         QRect r(qRound((client.x() - main.x()) * sx), qRound((client.y() - main.y()) * sy),
                 plan.width, plan.height);
         for (int pass = 0; pass < placed.size() * 2 + 1; pass++) {
             bool moved = false;
-            for (const QRect& other : std::as_const(placed)) {
+            for (int j = 0; j < placed.size(); j++) {
+                const QRect& other = placed[j];
                 if (!r.intersects(other))
                     continue;
-                // Push out along the axis on which the client monitor sits further from it.
-                const QPoint d = r.center() - other.center();
-                if (qAbs(d.x()) * other.height() >= qAbs(d.y()) * other.width())
-                    r.moveLeft(d.x() >= 0 ? other.x() + other.width() : other.x() - r.width());
+                // Push out on the side the client monitor is on, as the desk has them: beside it
+                // if the two monitors do not overlap horizontally, else above or below.
+                const QRect& otherClient = placedClient[j];
+                if (client.right() < otherClient.left())
+                    r.moveLeft(other.x() - r.width());
+                else if (client.left() > otherClient.right())
+                    r.moveLeft(other.x() + other.width());
+                else if (client.center().y() < otherClient.center().y())
+                    r.moveTop(other.y() - r.height());
                 else
-                    r.moveTop(d.y() >= 0 ? other.y() + other.height() : other.y() - r.height());
+                    r.moveTop(other.y() + other.height());
                 moved = true;
             }
             if (!moved)
@@ -241,6 +248,7 @@ inline void mirrorClientArrangement(QList<WorkspaceScreenPlan>& plans, const QLi
         }
         plan.hostRect = r;
         placed.append(r);
+        placedClient.append(client);
     }
 }
 
