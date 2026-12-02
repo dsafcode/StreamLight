@@ -370,6 +370,8 @@ inline QStringList childArguments(const QString& host, const WorkspaceScreenPlan
         plan.hdr ? QStringLiteral("--hdr") : QStringLiteral("--no-hdr"),
         plan.yuv444 ? QStringLiteral("--yuv444") : QStringLiteral("--no-yuv444"),
         QStringLiteral("--display-mode"), QStringLiteral("borderless"),
+        // Low delay, as the main screen (WorkspaceManager::createSession).
+        QStringLiteral("--no-vsync"), QStringLiteral("--no-frame-pacing"),
         QStringLiteral("--no-audio"),
         QStringLiteral("--no-gamepads"),
         QStringLiteral("--multiscreen-child"),

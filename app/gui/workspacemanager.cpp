@@ -295,6 +295,12 @@ Session* WorkspaceManager::createSession(NvComputer* computer)
     prefs->enableYUV444 = main.yuv444;
     prefs->windowMode = StreamingPreferences::WM_FULLSCREEN_DESKTOP;
     prefs->absoluteMouseMode = true;
+    // A Workspace is a desktop: the pointer and moving windows must keep up with the hand.
+    // V-sync with frame pacing held each frame back for a smooth playout (1-3 frames at 60 Hz),
+    // which made the screens whose stream matched their monitor feel slow beside one that ran
+    // past it (V-sync is dropped there anyway). Every screen goes the low-delay way.
+    prefs->enableVsync = false;
+    prefs->framePacingMode = StreamingPreferences::FP_OFF;
     // C3: the main screen forwards the gamepads even while another screen has the focus.
     prefs->backgroundGamepad = true;
     prefs->quitAppAfter = false;

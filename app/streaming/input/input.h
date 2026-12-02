@@ -219,6 +219,9 @@ private:
     // A Workspace window (MultiScreenOptions::sharesPointer()): the pointer is never locked to
     // this window, so it can move on to the next client monitor.
     bool m_SharesPointer = false;
+    // Host pixels of a drag carried past this screen's edge not yet sent (whole pixels go out).
+    double m_DragCarryX = 0.0;
+    double m_DragCarryY = 0.0;
     bool m_MultiController;
     bool m_GamepadMouse;
     bool m_SwapMouseButtons;

@@ -157,7 +157,28 @@ void SdlInputHandler::handleMouseMotionEvent(SDL_MouseMotionEvent* event)
                 m_PendingMouseButtonsAllUpOnVideoRegionLeave = false;
             }
         }
-        if (mouseInVideoRegion || m_MouseWasInVideoRegion || m_PendingMouseButtonsAllUpOnVideoRegionLeave) {
+        if (m_SharesPointer && !mouseInVideoRegion && !m_MouseWasInVideoRegion &&
+                m_PendingMouseButtonsAllUpOnVideoRegionLeave && buttonState != 0) {
+            // Workspace: a drag (a window by its title bar, a selection) that left this screen
+            // goes on into the host display beside it. An absolute position is bound to this
+            // screen's display, so the window stopped at its edge; relative moves are not, and
+            // carry the host pointer across, as the host arrangement mirrors the desk. The
+            // screen the button comes up over puts the pointer exactly where it is on its next
+            // move.
+            if (dst.w > 0 && dst.h > 0) {
+                m_DragCarryX += xrel * double(m_StreamWidth) / dst.w;
+                m_DragCarryY += yrel * double(m_StreamHeight) / dst.h;
+                const int dx = int(m_DragCarryX);
+                const int dy = int(m_DragCarryY);
+                m_DragCarryX -= dx;
+                m_DragCarryY -= dy;
+                if (dx != 0 || dy != 0) {
+                    LiSendMouseMoveEvent((short)dx, (short)dy);
+                }
+            }
+        }
+        else if (mouseInVideoRegion || m_MouseWasInVideoRegion || m_PendingMouseButtonsAllUpOnVideoRegionLeave) {
+            m_DragCarryX = m_DragCarryY = 0.0;
             LiSendMousePositionEvent((short)x, (short)y, dst.w, dst.h);
         }
 

@@ -58,6 +58,12 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
 
     m_NoGamepads = prefs.multiScreen.noGamepads;
     m_SharesPointer = prefs.multiScreen.sharesPointer();
+    // A Workspace covers every client monitor with the host's desktop, so the Windows key and
+    // its shortcuts (Win+Arrow snapping, Win+Tab, Alt+Tab) belong to the host. With the default
+    // "never" they snapped and switched the StreamLight windows on the client instead.
+    if (m_SharesPointer) {
+        m_CaptureSystemKeysMode = StreamingPreferences::CSK_ALWAYS;
+    }
 
     // Allow gamepad input when the app doesn't have focus if requested
     m_BackgroundGamepad = prefs.backgroundGamepad;

@@ -304,6 +304,7 @@ private slots:
             "--resolution", "3840x2160", "--fps", "60",
             "--no-hdr", "--no-yuv444",
             "--display-mode", "borderless",
+            "--no-vsync", "--no-frame-pacing",
             "--no-audio", "--no-gamepads", "--multiscreen-child",
             "--workspace-id", "1234",
         };
