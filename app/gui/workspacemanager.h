@@ -33,10 +33,12 @@ class WorkspaceManager : public QObject
     // =2 also opens the dashboard for the first host a few seconds after start (screenshots).
     Q_PROPERTY(bool previewAllHosts READ previewAllHosts CONSTANT)
     Q_PROPERTY(bool previewOpen READ previewOpen CONSTANT)
+    Q_PROPERTY(bool readOnlyProcess READ readOnlyProcess CONSTANT)
 
 public:
     bool previewAllHosts() const { return qEnvironmentVariableIntValue("STREAMLIGHT_WORKSPACE_PREVIEW") >= 1; }
     bool previewOpen() const { return qEnvironmentVariableIntValue("STREAMLIGHT_WORKSPACE_PREVIEW") == 2; }
+    bool readOnlyProcess() const { return MultiScreenOptions::readOnlyProcess(); }
 
     static WorkspaceManager* get(QQmlEngine* engine = nullptr);
 

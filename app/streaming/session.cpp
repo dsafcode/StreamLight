@@ -2915,6 +2915,9 @@ void Session::exec()
 {
     // If the connection failed, clean up and abort the connection.
     if (!m_AsyncConnectionSuccess) {
+        if (m_WorkspaceLink != nullptr) {
+            m_WorkspaceLink->notifyEnded(true);
+        }
         if (m_HostMetricsPoller)
             m_HostMetricsPoller->stop();   // see the note where it is created
         delete m_InputHandler;

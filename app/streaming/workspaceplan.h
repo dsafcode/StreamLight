@@ -312,8 +312,12 @@ inline void mirrorClientArrangement(QList<WorkspaceScreenPlan>& plans, const QLi
 /**
  * The screens to start, main screen first, then the others left to right (top to bottom on
  * a tie), each with its saved mode. Empty when the main screen is not connected or not on.
+ * When more monitors are enabled than maxScreens allows, keeps the ones nearest to main so
+ * the remaining screens stay contiguous.
  */
-inline QList<WorkspaceScreenPlan> planScreens(const WorkspaceConfig& config, const QList<WorkspaceMonitor>& monitors)
+inline QList<WorkspaceScreenPlan> planScreens(const WorkspaceConfig& config,
+                                              const QList<WorkspaceMonitor>& monitors,
+                                              int maxScreens = MultiScreenOptions::kMaxScreens)
 {
     const WorkspaceConfig c = config.reconciled(monitors);
     QList<int> order;
@@ -328,13 +332,31 @@ inline QList<WorkspaceScreenPlan> planScreens(const WorkspaceConfig& config, con
     }
     if (mainMonitor < 0)
         return {};
+    const int limit = std::clamp(maxScreens, 1, MultiScreenOptions::kMaxScreens);
+    if (order.size() + 1 > limit) {
+        const QRect mainGeom = monitors[mainMonitor].geometry;
+        const auto gapX = [](const QRect& a, const QRect& b) {
+            return (std::max)({0, b.x() - (a.x() + a.width()), a.x() - (b.x() + b.width())});
+        };
+        const auto gapY = [](const QRect& a, const QRect& b) {
+            return (std::max)({0, b.y() - (a.y() + a.height()), a.y() - (b.y() + b.height())});
+        };
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            const QRect ra = monitors[a].geometry, rb = monitors[b].geometry;
+            const int da = gapX(ra, mainGeom) + gapY(ra, mainGeom);
+            const int db = gapX(rb, mainGeom) + gapY(rb, mainGeom);
+            if (da != db)
+                return da < db;
+            return ra.x() != rb.x() ? ra.x() < rb.x() : ra.y() < rb.y();
+        });
+        while (order.size() > limit - 1)
+            order.removeLast();
+    }
     std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
         const QRect ra = monitors[a].geometry, rb = monitors[b].geometry;
         return ra.x() != rb.x() ? ra.x() < rb.x() : ra.y() < rb.y();
     });
     order.prepend(mainMonitor);
-    while (order.size() > MultiScreenOptions::kMaxScreens)
-        order.removeLast();
 
     QList<WorkspaceScreenPlan> plans;
     for (int monitor : std::as_const(order)) {

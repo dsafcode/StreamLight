@@ -2,6 +2,7 @@ import QtQuick 2.0
 import QtQuick.Controls 2.2
 
 import ComputerManager 1.0
+import WorkspaceManager 1.0
 
 Item {
     function onSearchingComputer() {
@@ -26,9 +27,13 @@ Item {
     }
 
     function onLaunchFailed(message) {
+        console.error(message)
+        if (WorkspaceManager.readOnlyProcess) {
+            Qt.quit()
+            return
+        }
         errorDialog.text = message
         errorDialog.open()
-        console.error(message)
     }
 
     function onAppQuitRequired(appName) {

@@ -356,6 +356,7 @@ WorkspaceLink::WorkspaceLink(const QString& workspaceId, int screenIndex, Sessio
         while (m_Socket->canReadLine()) {
             if (m_Socket->readLine().trimmed() == "quit" && m_Session) {
                 qInfo() << "[workspace] the Workspace is ending: closing this screen";
+                m_CoordinatorRequestedQuit = true;
                 m_Session->requestEnd(false);
             }
         }
@@ -376,6 +377,8 @@ void WorkspaceLink::notifyUp()
 
 void WorkspaceLink::notifyEnded(bool unexpected)
 {
+    if (m_CoordinatorRequestedQuit)
+        return;
     send(unexpected ? QByteArrayLiteral("lost ") + QByteArray::number(m_ScreenIndex)
                     : QByteArrayLiteral("quit-all"));
 }

@@ -261,6 +261,10 @@ Session* WorkspaceManager::createSession(ComputerManager* manager, const QString
 Session* WorkspaceManager::createSession(NvComputer* computer)
 {
     m_LastError.clear();
+    if (m_ActiveCoordinators > 0) {
+        m_LastError = tr("The previous Workspace is still closing. Try again in a moment.");
+        return nullptr;
+    }
     if (computer->multiScreenVersion <= 0) {
         m_LastError = tr("This host does not support Workspaces. It needs the Vibepollo build with multi-screen support.");
         return nullptr;
@@ -272,14 +276,12 @@ Session* WorkspaceManager::createSession(NvComputer* computer)
 
     const QList<WorkspaceMonitor> monitors = currentMonitors();
     const WorkspaceConfig config = loadConfig(computer->uuid).reconciled(monitors);
-    QList<WorkspaceScreenPlan> plans = WorkspacePlanner::planScreens(config, monitors);
+    const int hostMax = computer->multiScreenMax > 0 ? computer->multiScreenMax : MultiScreenOptions::kMaxScreens;
+    QList<WorkspaceScreenPlan> plans = WorkspacePlanner::planScreens(config, monitors, hostMax);
     if (plans.isEmpty()) {
         m_LastError = tr("Choose at least one monitor, and a main screen, for this Workspace.");
         return nullptr;
     }
-    const int hostMax = computer->multiScreenMax > 0 ? computer->multiScreenMax : MultiScreenOptions::kMaxScreens;
-    while (plans.size() > hostMax)
-        plans.removeLast();
 
     NvApp app = remoteMonitorApp(computer);
     const WorkspaceScreenPlan& main = plans.first();

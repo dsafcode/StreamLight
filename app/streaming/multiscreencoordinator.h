@@ -128,4 +128,5 @@ private:
     QLocalSocket* m_Socket;
     int m_ScreenIndex;
     QPointer<Session> m_Session;
+    bool m_CoordinatorRequestedQuit = false;
 };

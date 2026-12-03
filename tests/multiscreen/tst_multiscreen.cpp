@@ -254,6 +254,21 @@ private slots:
                 QVERIFY(!plans[i].hostRect.intersects(plans[j].hostRect));
     }
 
+    void planCapsToHostMaxKeepingNearestScreensContiguous()
+    {
+        QList<WorkspaceMonitor> monitors {
+            monitor("LG", 0, 0, 3840, 2160, 120, true, true),
+            monitor("U28", -3840, 0, 3840, 2160, 60, false, false),
+            monitor("LAPTOP", -5760, 406, 1920, 1200, 165, false, false),
+        };
+        const QList<WorkspaceScreenPlan> plans =
+            WorkspacePlanner::planScreens(WorkspaceConfig::defaults(monitors), monitors, 2);
+        QCOMPARE(plans.size(), 2);
+        QCOMPARE(plans[0].monitorKey, QStringLiteral("LG"));
+        QCOMPARE(plans[1].monitorKey, QStringLiteral("U28"));
+        QCOMPARE(plans[1].hostRect, QRect(-3840, 0, 3840, 2160));
+    }
+
     void planPlacesScreensAboveAndRight()
     {
         QList<WorkspaceMonitor> monitors {
